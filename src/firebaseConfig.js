@@ -4,8 +4,8 @@ import auth from '@react-native-firebase/auth';
 
 
 // Replace with your webClientId from Firebase console
-export const GOOGLE_WEB_CLIENT_ID = '884772996886-2dae4q21h8oncs7eppi59m0hlgukm5pc.apps.googleusercontent.com';
-export const GOOGLE_MAPS_APIKEY = 'AIzaSyCOoTao-N8eobID8R2uBmLv-ozL9ynFE24';
+export const GOOGLE_WEB_CLIENT_ID = '';
+export const GOOGLE_MAPS_APIKEY = '';
 
 
 GoogleSignin.configure({

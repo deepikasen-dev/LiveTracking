@@ -1,232 +1,131 @@
 // src/screens/LiveLocationScreen.js
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Button, Alert, Platform, PermissionsAndroid } from 'react-native';
+import { View, Button, Alert } from 'react-native';
 import MapView, { Marker, AnimatedRegion } from 'react-native-maps';
-import Geolocation from 'react-native-geolocation-service';
+import MapViewDirections from 'react-native-maps-directions';
+import Geolocation from '@react-native-community/geolocation';
 import firestore from '@react-native-firebase/firestore';
 import auth from '@react-native-firebase/auth';
+import { GOOGLE_MAPS_APIKEY } from '../firebaseConfig';
 
 export default function LiveLocationScreen({ route }) {
-    const { friendId, friendName } = route.params;
+    const { friendId, friendName, mode } = route.params || {};
     const user = auth().currentUser;
 
-    // States for friend & user locations
-    const [friendLocation, setFriendLocation] = useState(null);
+    const mapRef = useRef(null);
+
     const [userLocation, setUserLocation] = useState(null);
-
-
-    const mapRef = useRef(null); // 🔹 for animating camera
-
-    // Animated coordinates for smooth marker movement
-    const coordinateFriend = useRef(
-        new AnimatedRegion({
-            latitude: 28.6139,
-            longitude: 77.2090,
-            latitudeDelta: 0.01,
-            longitudeDelta: 0.01,
-        })
-    ).current;
+    const [friendLocation, setFriendLocation] = useState(null);
+    const [showPath, setShowPath] = useState(false);
+    const [allFriendsLocations, setAllFriendsLocations] = useState([]);
 
     const coordinateUser = useRef(
-        new AnimatedRegion({
-            latitude: 28.6139,
-            longitude: 77.2090,
-            latitudeDelta: 0.01,
-            longitudeDelta: 0.01,
-        })
+        new AnimatedRegion({ latitude: 28.6139, longitude: 77.2090, latitudeDelta: 0.01, longitudeDelta: 0.01 })
     ).current;
 
-    const watchIdRef = useRef(null); // track live watchPosition
+    const coordinateFriend = useRef(
+        new AnimatedRegion({ latitude: 28.6139, longitude: 77.2090, latitudeDelta: 0.01, longitudeDelta: 0.01 })
+    ).current;
 
-    // 🔹 Listen for friend & user live location updates
+    // Fetch user's current location
     useEffect(() => {
-        console.log('Subscribing to live locations for friend:', friendId);
-
-        const unsubFriend = firestore()
-            .collection('liveLocations')
-            .doc(friendId)
-            .onSnapshot(doc => {
-                const data = doc.data();
-                console.log('Friend liveLocation snapshot:', data);
-
-                if (data && data.sharing) {
-                    const { latitude, longitude } = data;
-                    setFriendLocation({ latitude, longitude });
-
-                    coordinateFriend.timing({ latitude, longitude, duration: 500, useNativeDriver: false }).start();
-
-                    // 🔹 Center map on friend's location the first time
-                    if (mapRef.current) {
-                        mapRef.current.animateToRegion({
-                            latitude,
-                            longitude,
-                            latitudeDelta: 0.01,
-                            longitudeDelta: 0.01,
-                        }, 1000);
-                    }
-                } else {
-                    setFriendLocation(null);
-                }
-
-            });
-
-        const unsubUser = firestore()
-            .collection('liveLocations')
-            .doc(user.uid)
-            .onSnapshot(doc => {
-                const data = doc.data();
-                console.log('User liveLocation snapshot:', data);
-
-                if (data && data.sharing) {
-                    const { latitude, longitude } = data;
-                    setUserLocation({ latitude, longitude });
-                    coordinateUser.timing({ latitude, longitude, duration: 500, useNativeDriver: false }).start();
-                } else {
-                    setUserLocation(null);
-                }
-            });
-
-        return () => {
-            console.log('Unsubscribing from liveLocations');
-            unsubFriend();
-            unsubUser();
-        };
-    }, []);
-
-    // Cleanup on unmount → stop watching
-    useEffect(() => {
-        return () => {
-            stopSharing();
-        };
-    }, []);
-
-    // 🔑 Request Android permissions
-    const requestPermission = async () => {
-        if (Platform.OS !== 'android') return false;
-
-        try {
-            const fine = await PermissionsAndroid.request(
-                PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-                {
-                    title: 'Location Permission',
-                    message: 'We need location for live tracking',
-                    buttonNeutral: 'Ask Me Later',
-                    buttonNegative: 'Cancel',
-                    buttonPositive: 'OK',
-                }
-            );
-
-            console.log('Fine location permission:', fine);
-            if (fine !== PermissionsAndroid.RESULTS.GRANTED) {
-                Alert.alert('Permission denied');
-                return false;
-            }
-
-            // Background location for SDK 29+
-            if (Platform.Version >= 29) {
-                const bg = await PermissionsAndroid.request(
-                    PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION,
-                    {
-                        title: 'Background Location Permission',
-                        message: 'Allow background location so friends can track you even if the app is closed',
-                        buttonNeutral: 'Ask Me Later',
-                        buttonNegative: 'Cancel',
-                        buttonPositive: 'OK',
-                    }
-                );
-                console.log('Background location permission:', bg);
-                if (bg !== PermissionsAndroid.RESULTS.GRANTED) {
-                    Alert.alert('Background location permission denied');
-                    return false;
-                }
-            }
-
-            return true;
-        } catch (err) {
-            console.log('Permission error:', err);
-            return false;
-        }
-    };
-
-    // 🚀 Start sharing user location
-    const startShare = async () => {
-        console.log('Start share clicked');
-        const permissionGranted = await requestPermission();
-        if (!permissionGranted) return;
-
-        // Prevent duplicate watchers
-        if (watchIdRef.current !== null) {
-            console.log('Already sharing, watchIdRef:', watchIdRef.current);
-            Alert.alert('Already sharing', 'Your location is already being shared');
-            return;
-        }
-
-        // Start watching position
-        watchIdRef.current = Geolocation.watchPosition(
-            async pos => {
-                const { latitude, longitude } = pos.coords;
-                console.log('Updating user location:', latitude, longitude);
-
-                try {
-                    await firestore()
-                        .collection('liveLocations')
-                        .doc(user.uid)
-                        .set({
-                            latitude,
-                            longitude,
-                            sharing: true,
-                            updatedAt: Date.now(),
-                        });
-                } catch (err) {
-                    console.log('Firestore update error:', err);
-                }
+        Geolocation.getCurrentPosition(
+            pos => {
+                const coords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+                setUserLocation(coords);
+                coordinateUser.timing(coords).start();
             },
-            e => {
-                console.log('Location watch error:', e);
-                Alert.alert('Location Error', e.message);
-            },
-            { enableHighAccuracy: true, distanceFilter: 10, interval: 5000 }
+            err => console.log('Error fetching user location:', err),
+            { enableHighAccuracy: true }
         );
+    }, []);
 
-        Alert.alert('Sharing started', 'Your location is now shared');
-    };
+    // Subscribe to Firestore locations
+    useEffect(() => {
+        let unsubFriend, unsubUser, unsubAll;
 
-    // 🛑 Stop sharing user location
-    const stopSharing = async () => {
-        console.log('Stop sharing clicked');
-        if (watchIdRef.current !== null) {
-            Geolocation.clearWatch(watchIdRef.current);
-            watchIdRef.current = null;
+        if (mode === 'allFriends') {
+            unsubAll = firestore()
+                .collection('liveLocations')
+                .where('sharing', '==', true)
+                .onSnapshot(snapshot => {
+                    const locations = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    setAllFriendsLocations(locations);
+                });
+        } else if (friendId) {
+            // Single friend
+            unsubFriend = firestore()
+                .collection('liveLocations')
+                .doc(friendId)
+                .onSnapshot(doc => {
+                    const data = doc.data();
+                    if (data?.sharedWith?.[user.uid]) {
+                        const coords = { latitude: data.latitude, longitude: data.longitude };
+                        setFriendLocation(coords);
+                        coordinateFriend.timing(coords).start();
+                        if (mapRef.current) {
+                            mapRef.current.animateToRegion({ ...coords, latitudeDelta: 0.01, longitudeDelta: 0.01 }, 1000);
+                        }
+                    } else {
+                        setFriendLocation(null);
+                    }
+                });
+
+            unsubUser = firestore()
+                .collection('liveLocations')
+                .doc(user.uid)
+                .onSnapshot(doc => {
+                    const data = doc.data();
+                    if (data?.sharedWith?.[friendId]) {
+                        const coords = { latitude: data.latitude, longitude: data.longitude };
+                        setUserLocation(coords);
+                        coordinateUser.timing(coords).start();
+                    }
+                });
         }
 
-        try {
-            await firestore().collection('liveLocations').doc(user.uid).update({ sharing: false });
-            console.log('User sharing stopped in Firestore');
-        } catch (err) {
-            console.log('Error stopping sharing:', err);
-        }
-    };
+        return () => {
+            unsubFriend && unsubFriend();
+            unsubUser && unsubUser();
+            unsubAll && unsubAll();
+        };
+    }, [friendId, mode]);
+    
 
     return (
         <View style={{ flex: 1 }}>
             <MapView
+                ref={mapRef}
                 style={{ flex: 1 }}
-                initialRegion={{
-                    latitude: 28.6139,
-                    longitude: 77.2090,
-                    latitudeDelta: 0.05,
-                    longitudeDelta: 0.05,
-                }}
+                region={
+                    friendLocation
+                        ? { ...friendLocation, latitudeDelta: 0.01, longitudeDelta: 0.01 }
+                        : userLocation
+                            ? { ...userLocation, latitudeDelta: 0.01, longitudeDelta: 0.01 }
+                            : { latitude: 28.6139, longitude: 77.2090, latitudeDelta: 0.05, longitudeDelta: 0.05 }
+                }
             >
-                {friendLocation && (
+                {/* All friends mode */}
+                {mode === 'allFriends' &&
+                    allFriendsLocations.map(f => (
+                        <Marker.Animated
+                            key={f.id}
+                            coordinate={{ latitude: f.latitude, longitude: f.longitude }}
+                            title={f.id}
+                            pinColor="green"
+                        />
+                    ))}
+
+                {/* Single friend mode */}
+                {friendLocation && mode !== 'allFriends' && (
                     <Marker.Animated
                         coordinate={coordinateFriend}
-                        title={`${friendName} is here` || "Friend is here"}
+                        title={`${friendName} is here`}
                         pinColor="green"
                     />
                 )}
 
-
+                {/* Current user */}
                 {userLocation && (
                     <Marker.Animated
                         coordinate={coordinateUser}
@@ -234,15 +133,28 @@ export default function LiveLocationScreen({ route }) {
                         pinColor="blue"
                     />
                 )}
+
+                {/* Path */}
+                {showPath && friendLocation && userLocation && (
+                    <MapViewDirections
+                        origin={userLocation}
+                        destination={friendLocation}
+                        apikey={GOOGLE_MAPS_APIKEY}
+                        strokeWidth={4}
+                        strokeColor="blue"
+                        onReady={result => {
+                            Alert.alert('Path Info', `Distance: ${result.distance.toFixed(2)} km\nDuration: ${result.duration.toFixed(2)} min`);
+                        }}
+                    />
+                )}
             </MapView>
 
-            <View style={{ position: 'absolute', top: 16, left: 16 }}>
-                <Button title="Start Sharing" onPress={startShare} />
-            </View>
-
-            <View style={{ position: 'absolute', top: 16, right: 16 }}>
-                <Button title="Stop Sharing" onPress={stopSharing} />
-            </View>
+            {/* Buttons */}
+            {friendId && (
+                <View style={{ position: 'absolute', bottom: 16, left: 16 }}>
+                    <Button title={showPath ? "Hide Path" : "Path to Friend"} onPress={() => setShowPath(!showPath)} />
+                </View>
+            )}
         </View>
     );
 }

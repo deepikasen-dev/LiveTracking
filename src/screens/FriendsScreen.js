@@ -10,6 +10,7 @@ export default function FriendsScreen({ navigation }) {
     const [friends, setFriends] = useState([]);
     const user = auth().currentUser;
 
+    //to fetch all friends id
     useEffect(() => {
         console.log('Fetching friends for user:', user.uid);
         const unsub = firestore()
@@ -54,6 +55,7 @@ export default function FriendsScreen({ navigation }) {
             .set({ friendId: user.uid });
 
         Alert.alert('Friend added');
+        
     };
 
     return (
