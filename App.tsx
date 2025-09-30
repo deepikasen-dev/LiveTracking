@@ -1,45 +1,47 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
+import React, { useEffect, useState } from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createStackNavigator } from '@react-navigation/stack';
+import LoginScreen from './src/screens/LoginScreen';
+import HomeScreen from './src/screens/HomeScreen';
+import FriendsScreen from './src/screens/FriendsScreen';
+import LiveLocationScreen from './src/screens/LiveLocationScreen';
+import { ActivityIndicator } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
 
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
 
+const Stack = createStackNavigator();
+
+
+export default function App() {
+  const [ user, setUser ] = useState( null );
+  const [ loading, setLoading ] = useState( true );
+
+  useEffect( () => {
+    const loadUser = async () => {
+      try {
+        const savedUser = await AsyncStorage.getItem( 'user' );
+        if ( savedUser ) setUser( JSON.parse( savedUser ) );
+      } catch ( e ) {
+        console.log( e );
+      } finally {
+        setLoading( false );
+      }
+    };
+    loadUser();
+  }, [] );
+  if ( loading ) return <ActivityIndicator size="large" />;
   return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
-    </SafeAreaProvider>
+    <NavigationContainer>
+      <Stack.Navigator initialRouteName={user?"Home":"Login"}>
+        <Stack.Screen name="Login" component={ LoginScreen } options={ { headerShown: false } } />
+        <Stack.Screen name="Home" component={ HomeScreen } />
+        <Stack.Screen name="Friends" component={ FriendsScreen } />
+        <Stack.Screen name="Live" component={ LiveLocationScreen } />
+      </Stack.Navigator>
+    </NavigationContainer>
   );
 }
 
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
 
-  return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
-      />
-    </View>
-  );
-}
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});
-
-export default App;

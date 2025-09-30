@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "884772996886",
+    "project_id": "livetrackingapp-2c916",
+    "storage_bucket": "livetrackingapp-2c916.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:884772996886:android:e43d9e8910ebb246d4f237",
+        "android_client_info": {
+          "package_name": "com.livetrackingapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "884772996886-jigguksch5483a3t66dv9f1dq6t4ripv.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.livetrackingapp",
+            "certificate_hash": "96e79645103880e2cef5625297b5f9ec39041df7"
+          }
+        },
+        {
+          "client_id": "884772996886-2dae4q21h8oncs7eppi59m0hlgukm5pc.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBV2VJopzHzCotl_iG347_EFhwXurxvyXc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "884772996886-2dae4q21h8oncs7eppi59m0hlgukm5pc.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
